@@ -2362,6 +2362,203 @@ namespace
         pool.stop();
     }
 
+    LavaEngine::Mesh makeGridMesh()
+    {
+        constexpr int kSize = 5;
+
+        std::vector<MeshLoader::Vertex> vertices;
+        vertices.reserve(kSize * kSize);
+
+        for (int y = 0; y < kSize; ++y)
+        {
+            for (int x = 0; x < kSize; ++x)
+            {
+                MeshLoader::Vertex vertex;
+                vertex.position = glm::vec3(
+                    static_cast<float>(x),
+                    static_cast<float>(y),
+                    0.0f
+                );
+                vertex.normal = glm::vec3(0.0f, 0.0f, 1.0f);
+                vertex.texcoord = glm::vec2(
+                    static_cast<float>(x),
+                    static_cast<float>(y)
+                );
+                vertices.push_back(vertex);
+            }
+        }
+
+        std::vector<VertexIndex> indices;
+        indices.reserve((kSize - 1) * (kSize - 1) * 6);
+
+        for (int y = 0; y < kSize - 1; ++y)
+        {
+            for (int x = 0; x < kSize - 1; ++x)
+            {
+                const VertexIndex a =
+                    static_cast<VertexIndex>(y * kSize + x);
+                const VertexIndex b = a + 1;
+                const VertexIndex c =
+                    static_cast<VertexIndex>((y + 1) * kSize + x);
+                const VertexIndex d = c + 1;
+
+                indices.push_back(a);
+                indices.push_back(c);
+                indices.push_back(b);
+
+                indices.push_back(b);
+                indices.push_back(c);
+                indices.push_back(d);
+            }
+        }
+
+        LavaEngine::Mesh mesh;
+        mesh.setVertices(vertices);
+        mesh.setIndices(indices);
+
+        return mesh;
+    }
+
+    void testMeshSimplifyNonIndexed()
+    {
+        constexpr int kSize = 4;
+
+        auto makeVertex = [](int x, int y)
+        {
+            MeshLoader::Vertex vertex;
+            vertex.position = glm::vec3(
+                static_cast<float>(x),
+                static_cast<float>(y),
+                0.0f
+            );
+            vertex.normal = glm::vec3(0.0f, 0.0f, 1.0f);
+            vertex.texcoord = glm::vec2(
+                static_cast<float>(x),
+                static_cast<float>(y)
+            );
+            return vertex;
+        };
+
+        std::vector<MeshLoader::Vertex> vertices;
+
+        for (int y = 0; y < kSize - 1; ++y)
+        {
+            for (int x = 0; x < kSize - 1; ++x)
+            {
+                vertices.push_back(makeVertex(x, y));
+                vertices.push_back(makeVertex(x, y + 1));
+                vertices.push_back(makeVertex(x + 1, y));
+
+                vertices.push_back(makeVertex(x + 1, y));
+                vertices.push_back(makeVertex(x, y + 1));
+                vertices.push_back(makeVertex(x + 1, y + 1));
+            }
+        }
+
+        LavaEngine::Mesh mesh;
+        mesh.setVertices(vertices);
+
+        CHECK(!mesh.hasIndices());
+
+        const std::size_t originalTriangles = mesh.vertexCount() / 3;
+
+        CHECK(mesh.simplify<MeshLoader::Vertex>(0.5f));
+        CHECK(mesh.hasIndices());
+        CHECK(mesh.indexCount() < originalTriangles * 3);
+        CHECK(mesh.indexCount() % 3 == 0);
+
+        bool indicesValid = true;
+
+        for (VertexIndex index : mesh.indices())
+            indicesValid = indicesValid && index < mesh.vertexCount();
+
+        CHECK(indicesValid);
+    }
+
+    void testMeshSimplify()
+    {
+        LavaEngine::Mesh mesh = makeGridMesh();
+
+        const std::size_t originalIndexCount = mesh.indexCount();
+        const std::size_t originalTriangleCount = originalIndexCount / 3;
+
+        CHECK(mesh.simplify<MeshLoader::Vertex>(0.5f));
+
+        CHECK(mesh.indexCount() < originalIndexCount);
+        CHECK_EQ(mesh.indexCount() % 3, std::size_t{0});
+        CHECK(mesh.vertexCount() > 0);
+        CHECK_EQ(mesh.vertexStride(), sizeof(MeshLoader::Vertex));
+
+        bool indicesValid = true;
+
+        for (VertexIndex index : mesh.indices())
+            indicesValid = indicesValid && index < mesh.vertexCount();
+
+        CHECK(indicesValid);
+
+        const std::size_t reducedTriangles = mesh.indexCount() / 3;
+
+        CHECK(reducedTriangles <= originalTriangleCount / 2 + 1);
+    }
+
+    void testMeshLods()
+    {
+        LavaEngine::Mesh mesh = makeGridMesh();
+
+        const std::size_t baseIndexCount = mesh.indexCount();
+
+        CHECK_EQ(
+            mesh.createLod<MeshLoader::Vertex>({0.5f, 0.25f}),
+            std::size_t{2}
+        );
+
+        CHECK(mesh.hasLods());
+        CHECK_EQ(mesh.lodCount(), std::size_t{2});
+        CHECK_EQ(mesh.lodDetail(0), 0.5f);
+        CHECK_EQ(mesh.lodDetail(1), 0.25f);
+        CHECK_EQ(mesh.lods().size(), std::size_t{2});
+
+        CHECK(mesh.lod(0).indexCount() < baseIndexCount);
+        CHECK(mesh.lod(1).indexCount() <= mesh.lod(0).indexCount());
+        CHECK_EQ(mesh.indexCount(), baseIndexCount);
+
+        mesh.clearLods();
+
+        CHECK(!mesh.hasLods());
+        CHECK_EQ(mesh.lodCount(), std::size_t{0});
+    }
+
+    void testMeshSimplifyRejectsInvalidDetail()
+    {
+        LavaEngine::Mesh mesh = makeGridMesh();
+
+        bool lowThrew = false;
+
+        try
+        {
+            mesh.simplify<MeshLoader::Vertex>(0.0f);
+        }
+        catch (const std::invalid_argument&)
+        {
+            lowThrew = true;
+        }
+
+        CHECK(lowThrew);
+
+        bool highThrew = false;
+
+        try
+        {
+            mesh.simplify<MeshLoader::Vertex>(1.5f);
+        }
+        catch (const std::invalid_argument&)
+        {
+            highThrew = true;
+        }
+
+        CHECK(highThrew);
+    }
+
     struct TestCase
     {
         const char* name;
@@ -2406,6 +2603,10 @@ namespace
         {"WorkerPool stop discards unhired", testWorkerPoolStopDiscardsUnhired},
         {"WorkerPool stop idempotent", testWorkerPoolStopIdempotent},
         {"WorkerPool market capacity", testWorkerPoolMarketCapacity},
+        {"Mesh simplify", testMeshSimplify},
+        {"Mesh simplify non-indexed", testMeshSimplifyNonIndexed},
+        {"Mesh LODs", testMeshLods},
+        {"Mesh simplify invalid detail", testMeshSimplifyRejectsInvalidDetail},
         {"TaskGroup counts down", testTaskGroup},
         {"TaskGroup waits for threads", testTaskGroupWaitsForThreads},
         {"WorkerPool parallelFor", testWorkerPoolParallelFor},

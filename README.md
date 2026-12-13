@@ -1,4 +1,4 @@
-# LavaEngine [0.11.0-indev]
+# LavaEngine [0.13.0-indev]
 
 **LavaEngine** is a modular C++ game framework designed to provide the infrastructure needed to build games and interactive applications without imposing a predefined engine architecture.
 

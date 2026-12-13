@@ -1,9 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
-#include <map>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -132,16 +133,67 @@ namespace LavaEngine
         std::vector<std::string> queuedNames() const;
 
     private:
+        struct QueuedItem
+        {
+            int priority;
+            std::uint64_t sequence;
+            WorkItem item;
+        };
+
+        // Higher priority first; equal priorities keep FIFO order.
+        struct HeapCompare
+        {
+            bool operator()(const QueuedItem& lhs, const QueuedItem& rhs) const
+            {
+                if (lhs.priority != rhs.priority)
+                    return lhs.priority < rhs.priority;
+
+                return lhs.sequence > rhs.sequence;
+            }
+        };
+
         [[nodiscard]]
         bool hasRoom() const
         {
             return m_capacity == 0 || m_jobs.size() < m_capacity;
         }
 
+        void pushLocked(WorkItem item)
+        {
+            m_jobs.push_back(
+                QueuedItem{
+                    item.priority,
+                    m_nextSequence++,
+                    std::move(item)
+                }
+            );
+
+            std::push_heap(
+                m_jobs.begin(),
+                m_jobs.end(),
+                HeapCompare{}
+            );
+        }
+
+        WorkItem popLocked()
+        {
+            std::pop_heap(
+                m_jobs.begin(),
+                m_jobs.end(),
+                HeapCompare{}
+            );
+
+            WorkItem item = std::move(m_jobs.back().item);
+            m_jobs.pop_back();
+
+            return item;
+        }
+
         mutable std::mutex m_mutex;
         std::condition_variable m_cv;
         std::condition_variable m_notFull;
-        std::multimap<int, WorkItem, std::greater<int>> m_jobs;
+        std::vector<QueuedItem> m_jobs;
+        std::uint64_t m_nextSequence = 0;
         std::size_t m_capacity = 0;
         bool m_closed = false;
     };

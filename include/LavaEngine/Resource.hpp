@@ -1,8 +1,11 @@
 #pragma once
+#include <cstdint>
 #include <memory>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
+
+#include "TypeID.hpp"
 
 namespace LavaEngine
 {
@@ -173,6 +176,7 @@ namespace LavaEngine
         struct Entry
         {
             ResourceGeneration generation = 0;
+            TypeID type = 0;
             std::unique_ptr<Resource> resource;
         };
 
@@ -197,7 +201,7 @@ namespace LavaEngine
 
             m_storage->resources.emplace(
                 id,
-                Entry{ generation, std::move(resource) }
+                Entry{ generation, typeID<T>(), std::move(resource) }
             );
 
             return ResourceHandle(id, generation);
@@ -211,9 +215,13 @@ namespace LavaEngine
 
             const Entry* entry = findEntry(handle);
 
-            return entry
-                ? dynamic_cast<T*>(entry->resource.get())
-                : nullptr;
+            if (!entry)
+                return nullptr;
+
+            if (entry->type == typeID<T>())
+                return static_cast<T*>(entry->resource.get());
+
+            return dynamic_cast<T*>(entry->resource.get());
         }
 
         template <typename T>
@@ -224,9 +232,13 @@ namespace LavaEngine
 
             const Entry* entry = findEntry(handle);
 
-            return entry
-                ? dynamic_cast<const T*>(entry->resource.get())
-                : nullptr;
+            if (!entry)
+                return nullptr;
+
+            if (entry->type == typeID<T>())
+                return static_cast<const T*>(entry->resource.get());
+
+            return dynamic_cast<const T*>(entry->resource.get());
         }
 
         /**
@@ -360,6 +372,9 @@ namespace LavaEngine
             if (it->second.generation != m_handle.generation())
                 return nullptr;
 
+            if (it->second.type == typeID<T>())
+                return static_cast<T*>(it->second.resource.get());
+
             return dynamic_cast<T*>(it->second.resource.get());
         }
 
@@ -377,6 +392,9 @@ namespace LavaEngine
 
             if (it->second.generation != m_handle.generation())
                 return nullptr;
+
+            if (it->second.type == typeID<T>())
+                return static_cast<const T*>(it->second.resource.get());
 
             return dynamic_cast<const T*>(it->second.resource.get());
         }

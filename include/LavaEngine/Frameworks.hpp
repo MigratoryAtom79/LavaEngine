@@ -129,6 +129,12 @@ namespace LavaEngine
             m_commandPool->allocate(
                 MAX_FRAMES_IN_FLIGHT
             );
+
+            // Reused default submit lists; reserving once keeps the
+            // per-frame submit path allocation-free.
+            m_defaultWaitSemaphores.reserve(1);
+            m_defaultWaitStages.reserve(1);
+            m_defaultSignalSemaphores.reserve(1);
         }
 
         Result acquire()
@@ -211,25 +217,52 @@ namespace LavaEngine
             const Fence* fence = {}
         )
         {
+            const auto* waits = &waitSemaphores;
+
+            if (waitSemaphores.empty())
+            {
+                m_defaultWaitSemaphores.assign(
+                    1,
+                    std::reference_wrapper<const Semaphore>(
+                        m_swapChain.imageAvailableSemaphore()
+                    )
+                );
+
+                waits = &m_defaultWaitSemaphores;
+            }
+
+            const auto* stages = &waitStages;
+
+            if (waitStages.empty())
+            {
+                m_defaultWaitStages.assign(
+                    1,
+                    PipelineStage::ColorAttachmentOutput
+                );
+
+                stages = &m_defaultWaitStages;
+            }
+
+            const auto* signals = &signalSemaphores;
+
+            if (signalSemaphores.empty())
+            {
+                m_defaultSignalSemaphores.assign(
+                    1,
+                    std::reference_wrapper<const Semaphore>(
+                        m_swapChain.renderFinishedSemaphore(m_imageIndex)
+                    )
+                );
+
+                signals = &m_defaultSignalSemaphores;
+            }
+
             m_device.submit(
                 QueueType::GRAPHICS,
                 m_swapChain.currentFrame(),
-                (!waitSemaphores.empty())
-                    ? waitSemaphores
-                    : std::vector<std::reference_wrapper<const Semaphore>>
-                    {
-                        m_swapChain.imageAvailableSemaphore()
-                    },
-                (!waitStages.empty())
-                    ? waitStages
-                    : std::vector<PipelineStage>{
-                        PipelineStage::ColorAttachmentOutput
-                    },
-                (!signalSemaphores.empty())
-                    ? signalSemaphores
-                    : std::vector<std::reference_wrapper<const Semaphore>>{
-                        m_swapChain.renderFinishedSemaphore(m_imageIndex)
-                    },
+                *waits,
+                *stages,
+                *signals,
                 &m_swapChain.inFlightFence()
             );
         }
@@ -372,6 +405,10 @@ namespace LavaEngine
         size_t m_frameIndex = 0;
 
         OverlayCallback m_overlayCallback;
+
+        std::vector<std::reference_wrapper<const Semaphore>> m_defaultWaitSemaphores;
+        std::vector<PipelineStage> m_defaultWaitStages;
+        std::vector<std::reference_wrapper<const Semaphore>> m_defaultSignalSemaphores;
 
         Framebuffer* m_offscreenFramebuffer = nullptr;
         RenderPass* m_offscreenRenderPass = nullptr;

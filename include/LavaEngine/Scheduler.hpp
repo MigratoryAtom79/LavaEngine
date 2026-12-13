@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "WorkerPool.hpp"
@@ -200,7 +201,13 @@ namespace LavaEngine
         void stopWorkers();
 
         [[nodiscard]] std::size_t jobCount() const { return m_jobs.size(); }
-        [[nodiscard]] std::vector<Job> jobs() const { return m_jobs; }
+
+        /**
+         * @brief Read-only view of every live job, in creation order.
+         * @return A reference valid until the next scheduler mutation.
+         */
+        [[nodiscard]] const std::vector<Job>& jobs() const { return m_jobs; }
+
         [[nodiscard]] std::size_t completedJobCount() const { return m_jobs_completed.size(); }
 
         /**
@@ -222,7 +229,7 @@ namespace LavaEngine
         void flushPending();
 
         std::vector<Job> m_jobs;
-        std::vector<JobID> m_jobs_completed;
+        std::unordered_set<JobID> m_jobs_completed;
         std::vector<Job> m_pending_adds;
         std::vector<JobID> m_pending_removes;
         std::unique_ptr<WorkerPool> m_workerPool;

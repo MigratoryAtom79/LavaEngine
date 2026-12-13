@@ -139,11 +139,7 @@ namespace LavaEngine
 
     bool Scheduler::isCompleted(JobID id) const
     {
-        return std::find(
-            m_jobs_completed.begin(),
-            m_jobs_completed.end(),
-            id
-        ) != m_jobs_completed.end();
+        return m_jobs_completed.contains(id);
     }
 
     bool Scheduler::dependsOnCycle(JobID id, JobID dependency) const
@@ -254,7 +250,7 @@ namespace LavaEngine
         }
 
         // Remove from completed jobs.
-        std::erase(m_jobs_completed, id);
+        m_jobs_completed.erase(id);
 
         // Finally run exit() on the moved-out copy.
         if (job.exit)
@@ -387,7 +383,7 @@ namespace LavaEngine
                 // run exit() exactly once.
                 if (result != 0)
                 {
-                    m_jobs_completed.push_back(job.id);
+                    m_jobs_completed.insert(job.id);
 
                     if (job.exit)
                     {

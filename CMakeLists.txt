@@ -1,8 +1,23 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(LavaEngine
-        VERSION 0.11.0
+        VERSION 0.13.0
         LANGUAGES CXX
+)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+set_property(
+        CACHE CMAKE_BUILD_TYPE
+        PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel
+)
+
+option(
+        LAVAENGINE_ENABLE_LTO
+        "Enable link-time optimization for Release builds"
+        ON
 )
 
 set(CMAKE_CXX_STANDARD 20)
@@ -101,6 +116,14 @@ add_library(LavaEngine SHARED
         include/LavaEngine/built-ins/containers/MeshManager/MeshManager.cpp
         include/LavaEngine/built-ins/containers/MeshManager/MeshManager.h
 
+        external/tinyobjloader/tiny_obj_loader.cpp
+        external/tinyobjloader/tiny_obj_loader.h
+
+        include/LavaEngine/built-ins/resource/Mesh/Mesh.cpp
+        include/LavaEngine/built-ins/resource/Mesh/Mesh.h
+
+        include/LavaEngine/built-ins/containers/Camera/Camera.h
+
         ${IMGUI_DIR}/imgui.cpp
         ${IMGUI_DIR}/imgui_draw.cpp
         ${IMGUI_DIR}/imgui_tables.cpp
@@ -110,11 +133,6 @@ add_library(LavaEngine SHARED
 
         ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
         ${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp
-
-        external/tinyobjloader/tiny_obj_loader.cpp
-        external/tinyobjloader/tiny_obj_loader.h
-        include/LavaEngine/built-ins/resource/Mesh/Mesh.cpp
-        include/LavaEngine/built-ins/resource/Mesh/Mesh.h
 )
 
 target_include_directories(LavaEngine
@@ -134,6 +152,24 @@ target_link_libraries(LavaEngine
 )
 
 add_library(LavaEngine::LavaEngine ALIAS LavaEngine)
+
+if(LAVAENGINE_ENABLE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(
+            RESULT LAVAENGINE_IPO_SUPPORTED
+            OUTPUT LAVAENGINE_IPO_OUTPUT
+            LANGUAGES CXX
+    )
+
+    if(LAVAENGINE_IPO_SUPPORTED)
+        set_target_properties(
+                LavaVK LavaEngine
+                PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE
+        )
+    else()
+        message(STATUS "LTO disabled: ${LAVAENGINE_IPO_OUTPUT}")
+    endif()
+endif()
 
 # lavac
 

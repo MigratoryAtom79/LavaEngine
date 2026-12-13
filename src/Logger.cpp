@@ -76,8 +76,10 @@ namespace LavaEngine
         if (level < m_level)
             return;
 
+        const std::string now = timestamp();
+
         const std::string line =
-            "[" + timestamp() + "] [" +
+            "[" + now + "] [" +
             std::string(toString(level)) + "] " +
             message;
 
@@ -104,7 +106,7 @@ namespace LavaEngine
         m_history.push_back(
             LogEntry{
                 .level = level,
-                .timestamp = timestamp(),
+                .timestamp = now,
                 .message = message
             }
         );

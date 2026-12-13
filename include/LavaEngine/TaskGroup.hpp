@@ -1,9 +1,8 @@
 #pragma once
 
-#include <condition_variable>
+#include <atomic>
 #include <cstddef>
 #include <memory>
-#include <mutex>
 
 namespace LavaEngine
 {
@@ -55,9 +54,7 @@ namespace LavaEngine
     private:
         struct State
         {
-            mutable std::mutex mutex;
-            std::condition_variable cv;
-            std::size_t remaining = 0;
+            std::atomic<std::size_t> remaining{0};
         };
 
         std::shared_ptr<State> m_state;

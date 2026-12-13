@@ -20,19 +20,11 @@ namespace LavaEngine
         if (workerCount == 0)
             workerCount = 1;
 
-        m_status.reserve(workerCount);
+        m_states.reserve(workerCount);
         m_workers.reserve(workerCount);
 
         for (std::size_t i = 0; i < workerCount; ++i)
-        {
-            m_status.push_back(
-                WorkerSnapshot{
-                    .id = i,
-                    .busy = false,
-                    .jobName = {}
-                }
-            );
-        }
+            m_states.push_back(std::make_unique<WorkerState>());
 
         try
         {
@@ -121,9 +113,26 @@ namespace LavaEngine
 
     std::vector<WorkerPool::WorkerSnapshot> WorkerPool::workerSnapshots() const
     {
-        std::lock_guard<std::mutex> lock(m_statusMutex);
+        std::vector<WorkerSnapshot> snapshots;
+        snapshots.reserve(m_states.size());
 
-        return m_status;
+        for (std::size_t id = 0; id < m_states.size(); ++id)
+        {
+            const WorkerState& state = *m_states[id];
+
+            WorkerSnapshot snapshot{
+                .id = id,
+                .busy = state.busy.load(std::memory_order_relaxed),
+                .jobName = {}
+            };
+
+            std::lock_guard<std::mutex> lock(state.nameMutex);
+            snapshot.jobName = state.jobName;
+
+            snapshots.push_back(std::move(snapshot));
+        }
+
+        return snapshots;
     }
 
     JobMarket& WorkerPool::market()
@@ -161,14 +170,15 @@ namespace LavaEngine
                 return;
             }
 
-            {
-                std::lock_guard<std::mutex> lock(m_statusMutex);
+            WorkerState& state = *m_states[id];
+            const bool named = !item.name.empty();
 
-                if (id < m_status.size())
-                {
-                    m_status[id].busy = true;
-                    m_status[id].jobName = item.name;
-                }
+            state.busy.store(true, std::memory_order_relaxed);
+
+            if (named)
+            {
+                std::lock_guard<std::mutex> lock(state.nameMutex);
+                state.jobName = item.name;
             }
 
             try
@@ -181,14 +191,12 @@ namespace LavaEngine
                 handleError(std::current_exception());
             }
 
-            {
-                std::lock_guard<std::mutex> lock(m_statusMutex);
+            state.busy.store(false, std::memory_order_relaxed);
 
-                if (id < m_status.size())
-                {
-                    m_status[id].busy = false;
-                    m_status[id].jobName.clear();
-                }
+            if (named)
+            {
+                std::lock_guard<std::mutex> lock(state.nameMutex);
+                state.jobName.clear();
             }
         }
     }

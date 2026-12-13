@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../../LavaVK/include/LavaVK/LavaVK.hpp"
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include "../../external/glm/glm/glm.hpp"
 
 #include "Window.hpp"
@@ -24,6 +25,8 @@
 #include "built-ins/containers/MeshManager/MeshManager.h"
 #include "built-ins/modules/GraphicalInterface/GraphicalInterface.h"
 #include "built-ins/modules/MeshLoader/MeshLoader.h"
+#include "built-ins/containers/Camera/Camera.h"
+
 
 namespace LavaEngine
 {

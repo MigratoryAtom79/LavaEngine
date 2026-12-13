@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -270,6 +271,13 @@ namespace LavaEngine
         const JobMarket& market() const;
 
     private:
+        struct WorkerState
+        {
+            std::atomic<bool> busy{false};
+            mutable std::mutex nameMutex;
+            std::string jobName;
+        };
+
         static bool currentThreadIsWorker();
 
         void run(std::size_t id);
@@ -278,11 +286,10 @@ namespace LavaEngine
 
         JobMarket m_market;
         std::vector<std::thread> m_workers;
+        std::vector<std::unique_ptr<WorkerState>> m_states;
         std::atomic<std::size_t> m_idle{0};
         std::atomic<bool> m_stopped{false};
         std::once_flag m_stopOnce;
         ErrorHandler m_onError;
-        mutable std::mutex m_statusMutex;
-        std::vector<WorkerSnapshot> m_status;
     };
 }

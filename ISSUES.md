@@ -2,7 +2,7 @@
 
 > **Snapshot:** 2026-09-17  
 > **Repository:** https://github.com/RanveerisdeGOAT/LavaEngine  
-> **Version observed:** `0.8.0-indev`
+> **Version observed:** `0.13.0-indev`
 >
 > This file tracks issues, gaps, and engineering work identified from the current repository structure, README, changelog, and public project state.
 >

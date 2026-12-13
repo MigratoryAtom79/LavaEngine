@@ -23,8 +23,7 @@ namespace LavaEngine
             if (m_closed)
                 return false;
 
-            const int priority = item.priority;
-            m_jobs.emplace(priority, std::move(item));
+            pushLocked(std::move(item));
         }
 
         m_cv.notify_one();
@@ -55,8 +54,7 @@ namespace LavaEngine
             if (m_closed || !hasRoom())
                 return false;
 
-            const int priority = item.priority;
-            m_jobs.emplace(priority, std::move(item));
+            pushLocked(std::move(item));
         }
 
         m_cv.notify_one();
@@ -87,8 +85,7 @@ namespace LavaEngine
             if (m_jobs.empty())
                 return false;
 
-            out = std::move(m_jobs.begin()->second);
-            m_jobs.erase(m_jobs.begin());
+            out = popLocked();
         }
 
         m_notFull.notify_one();
@@ -111,8 +108,7 @@ namespace LavaEngine
         if (m_jobs.empty())
             return false;
 
-        out = std::move(m_jobs.begin()->second);
-        m_jobs.erase(m_jobs.begin());
+        out = popLocked();
 
         lock.unlock();
         m_notFull.notify_one();
@@ -165,11 +161,25 @@ namespace LavaEngine
     {
         std::lock_guard<std::mutex> lock(m_mutex);
 
-        std::vector<std::string> names;
-        names.reserve(m_jobs.size());
+        std::vector<QueuedItem> ordered = m_jobs;
 
-        for (const auto& entry : m_jobs)
-            names.push_back(entry.second.name);
+        std::sort(
+            ordered.begin(),
+            ordered.end(),
+            [](const QueuedItem& lhs, const QueuedItem& rhs)
+            {
+                if (lhs.priority != rhs.priority)
+                    return lhs.priority > rhs.priority;
+
+                return lhs.sequence < rhs.sequence;
+            }
+        );
+
+        std::vector<std::string> names;
+        names.reserve(ordered.size());
+
+        for (const QueuedItem& entry : ordered)
+            names.push_back(entry.item.name);
 
         return names;
     }
