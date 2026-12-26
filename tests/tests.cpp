@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-#include "../include/LavaEngine/Application.hpp"
+#include "LavaEngine/Application.hpp"
 
 using namespace LavaEngine;
 

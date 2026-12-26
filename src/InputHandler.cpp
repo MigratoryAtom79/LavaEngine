@@ -1,6 +1,6 @@
-#include "../include/LavaEngine/InputHandler.hpp"
+#include "LavaEngine/InputHandler.hpp"
 
-#include "../include/LavaEngine/Window.hpp"
+#include "LavaEngine/Window.hpp"
 
 namespace LavaEngine
 {

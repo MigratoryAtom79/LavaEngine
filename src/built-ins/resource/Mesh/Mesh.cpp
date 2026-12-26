@@ -1,4 +1,4 @@
-#include "Mesh.h"
+#include "LavaEngine/built-ins/resource/Mesh/Mesh.h"
 
 #include <algorithm>
 #include <cmath>

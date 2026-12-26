@@ -7,6 +7,21 @@
 > This file contains all notable changes to LavaEngine are documented here.
 >
 
+## [0.14.0-indev] - 26/12/26
+
+### Added:
+* Installable LavaEngine SDK with CMake package config and exported `LavaEngine::LavaEngine` target.
+* Install rules for `lavac`, including automatic SDK prefix discovery.
+* CPack TGZ packaging and GitHub release workflow.
+* Installation documentation in `README.md`.
+
+### Changed:
+* `lavac init` now writes `runtime.executable` into generated `lavac.toml`.
+* `LavaVK` headers are installed directly under `include/` instead of `include/include/`.
+
+### Fixed:
+* `lavac init` now exits after creating the project instead of running the game.
+
 ## [0.13.0-indev] - 13/12/26                                                                                                                                                                                                                                                                   New session - 2026-12-13T21:09:09.
                                                                                                                                                                                                                                                                                                     593Z                                    
 ### Added:                                                                                                                                                                                                                                                                                                                             

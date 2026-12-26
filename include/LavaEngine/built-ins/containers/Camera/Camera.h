@@ -1,11 +1,9 @@
 #pragma once
 #include "LavaEngine/Container.hpp"
-#include "../external/glm/glm/ext/matrix_clip_space.hpp"
-#include "../external/glm/glm/ext/matrix_transform.hpp"
-#include "../external/glm/glm/gtc/constants.hpp"
-#define GLM_ENABLE_EXPERIMENTAL
-#include <../external/glm/glm/gtc/quaternion.hpp>
-#include <../external/glm/glm/gtx/quaternion.hpp>
+#include <glm/ext/matrix_clip_space.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include "LavaEngine/InputHandler.hpp"
 

@@ -3,11 +3,11 @@
 #include <cstddef>
 #include <string>
 
-#include "../../../../../external/glm/glm/glm.hpp"
+#include <glm/glm.hpp>
 
 #include "LavaEngine/Module.hpp"
 #include "LavaEngine/built-ins/resource/Mesh/Mesh.h"
-#include "LavaVK/Buffer.hpp"
+#include <LavaVK/Buffer.hpp>
 
 namespace LavaEngine
 {

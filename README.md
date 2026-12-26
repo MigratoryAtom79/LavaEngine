@@ -1,4 +1,4 @@
-# LavaEngine [0.13.0-indev]
+# LavaEngine [0.14.0-indev]
 
 **LavaEngine** is a modular C++ game framework designed to provide the infrastructure needed to build games and interactive applications without imposing a predefined engine architecture.
 
@@ -8,6 +8,63 @@ The central concept of LavaEngine is the **Container**.
 
 ---
 
+## Installation
+
+> Currently, Linux only.
+
+Prebuilt Linux SDK archives (engine libraries, headers, CMake package config and `lavac`) are attached to GitHub Releases.
+
+You need a Vulkan driver, `glslc`, CMake 3.25+ and a C++20 compiler. On Debian/Ubuntu the build/runtime packages are:
+
+```bash
+sudo apt-get install -y cmake ninja-build libvulkan-dev glslc \
+    libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+    libxi-dev libxkbcommon-dev libwayland-dev wayland-protocols
+```
+
+Unpack the SDK and use `lavac`:
+
+```bash
+tar -xzf LavaEngine-<version>-Linux-<arch>.tar.gz
+export PATH="$PWD/LavaEngine-<version>-Linux-<arch>/bin:$PATH"
+
+lavac init MyGame
+cd MyGame
+lavac run .
+```
+
+`lavac` automatically finds the engine installed next to it, so no environment variable is needed beyond `PATH`. `lavac build` embeds the compiled game and its assets into a single Linux executable using `objcopy`; the engine shared libraries are still required at runtime.
+
+### Using the SDK from CMake
+
+```cmake
+find_package(LavaEngine CONFIG REQUIRED)
+
+add_library(MyGame SHARED src/main.cpp)
+target_link_libraries(MyGame PRIVATE LavaEngine::LavaEngine)
+```
+
+If the SDK is not on `CMAKE_PREFIX_PATH`, point CMake at its prefix:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/LavaEngine-sdk
+```
+
+### Building from source
+
+Clone with submodules and build normally:
+
+```bash
+git clone --recursive <repository-url>
+cd LavaEngine
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix /path/to/sdk
+```
+
+---
+## How it works
 ## Containers
 
 A **Container** is an isolated context that can hold modules, resources, interfaces, and other state, while providing controlled communication with other Containers.

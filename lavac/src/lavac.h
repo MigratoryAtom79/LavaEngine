@@ -1,56 +1,41 @@
+
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <dlfcn.h>
+#include <filesystem>
 #include <functional>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 #include <thread>
 #include <utility>
 
 #include "LavaEngine/Application.hpp"
+#include "../external/toml.hpp"
 
 using EngineFunction = void (*)(LavaEngine::Application&);
 
-/**
- * @brief Hosts a dynamically loaded game (.so) and the Application that runs it.
- * @detail Loads a game library, resolves its `lavaEngineMain` entry point,
- * runs/steps it, and supports hot reload when the library is rebuilt.
- * @note Ownership: UserGame owns the `Application` (m_engine, by value),
- * the dlopen'd library handle, and the runtime copy of the game file. On
- * reload/unload it tears the Application session down (unloadGame) before
- * dlclosing the library. Borrowers of the Application can use setReloadHooks()
- * to release references before teardown and re-resolve them after the new
- * session loads; the Inspector uses this to detach and rebind automatically.
- * @example
- * @code
- * UserGame game("MyGame.so");
- * game.load();
- * while (!game.step()) {}
- * game.unload();
- * @endcode
- */
 class UserGame
 {
 public:
-    UserGame(
-        const std::string& gameLibName
-    ):
-          m_libraryPath("./" + gameLibName)
-    {
-        loadLibrary();
-    }
+    explicit UserGame(
+        const std::filesystem::path& gameLibPath,
+        std::string entryPoint = "lavaEngineMain"
+    )
+        : m_libraryPath(std::filesystem::absolute(gameLibPath).lexically_normal()),
+          m_buildPath(m_libraryPath.parent_path()),
+          m_entryPoint(std::move(entryPoint))
+        {
+            loadLibrary();
+        }
 
     ~UserGame()
     {
         unload();
     }
 
-    /**
-     * @brief Installs callbacks around session reload and teardown.
-     * @param before Called while the current framework is still alive.
-     * @param after Called after the replacement library has loaded.
-     * @note Single observer; the Inspector uses this to detach and rebind.
-     */
     void setReloadHooks(
         std::function<void()> before,
         std::function<void()> after
@@ -80,17 +65,20 @@ public:
         if (!waitForStableFile(m_libraryPath))
         {
             throw std::runtime_error(
-                "Timed out waiting for game library to finish writing: "
-                + m_libraryPath.string()
+                "Timed out waiting for game library: " + m_libraryPath.string()
             );
         }
 
-        fs::path runtimePath =
-            "./.lavac_game_" + std::to_string(m_generation++) + ".so";
+        fs::create_directories(m_buildPath);
 
-        fs::copy_file(m_libraryPath, runtimePath, fs::copy_options::overwrite_existing);
+        m_runtimePath = m_buildPath /
+            (".lavac_game_" + std::to_string(m_generation++) + ".so");
 
-        m_runtimePath = runtimePath;
+        fs::copy_file(
+            m_libraryPath,
+            m_runtimePath,
+            fs::copy_options::overwrite_existing
+        );
 
         m_library = dlopen(
             m_runtimePath.c_str(),
@@ -99,33 +87,43 @@ public:
 
         if (!m_library)
         {
-            throw std::runtime_error(dlerror());
+            const char* error = dlerror();
+            removeRuntimeLibrary();
+
+            throw std::runtime_error(
+                error ? error : "Failed to load game library"
+            );
         }
 
-        m_main =
-            reinterpret_cast<EngineFunction>(
-                dlsym(
-                    m_library,
-                    "lavaEngineMain"
-                )
-            );
+        dlerror();
 
-        if (!m_main)
+        m_main = reinterpret_cast<EngineFunction>(
+            dlsym(m_library, m_entryPoint.c_str())
+        );
+
+        const char* error = dlerror();
+
+        if (error || !m_main)
         {
             dlclose(m_library);
             m_library = nullptr;
+            m_main = nullptr;
+
+            removeRuntimeLibrary();
 
             throw std::runtime_error(
-                "Failed to find game function"
+                error ? error : "Failed to find lavaEngineMain"
             );
         }
 
-        m_lastWriteTime =
-            fs::last_write_time(m_libraryPath);
+        m_lastWriteTime = fs::last_write_time(m_libraryPath);
     }
 
     void load()
     {
+        if (!m_main)
+            throw std::runtime_error("Game library is not loaded");
+
         m_main(m_engine);
     }
 
@@ -137,21 +135,13 @@ public:
             m_beforeReload();
 
         m_engine.unloadGame();
-
-        dlclose(m_library);
-
-        m_library = nullptr;
-        m_main = nullptr;
+        closeLibrary();
 
         loadLibrary();
-
         load();
 
         if (m_afterReload)
             m_afterReload();
-
-        m_lastWriteTime =
-            std::filesystem::last_write_time(m_libraryPath);
 
         std::cerr << "[LAVAC] Reload complete.\n";
     }
@@ -162,36 +152,33 @@ public:
     )
     {
         namespace fs = std::filesystem;
-        std::error_code ec;
 
         const auto deadline = std::chrono::steady_clock::now() + timeout;
 
-        // Wait for the file to exist at all first.
-        while (!fs::exists(path, ec))
-        {
-            if (std::chrono::steady_clock::now() >= deadline)
-                return false;
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        }
-
-        auto lastSize = fs::file_size(path, ec);
-        if (ec) lastSize = static_cast<std::uintmax_t>(-1); // force at least one more comparison
-
         while (std::chrono::steady_clock::now() < deadline)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            std::error_code ec;
 
-            const auto size = fs::file_size(path, ec);
-            if (ec)
+            if (!fs::exists(path, ec))
             {
-                lastSize = static_cast<std::uintmax_t>(-1);
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 continue;
-            } // file vanished/relocked — keep waiting
+            }
 
-            if (size == lastSize && size > 0)
+            const auto firstSize = fs::file_size(path, ec);
+
+            if (ec || firstSize == 0)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                continue;
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+            const auto secondSize = fs::file_size(path, ec);
+
+            if (!ec && firstSize == secondSize && secondSize > 0)
                 return true;
-
-            lastSize = size;
         }
 
         return false;
@@ -201,27 +188,19 @@ public:
     {
         std::error_code ec;
 
-        const auto current =
-            std::filesystem::last_write_time(
-                m_libraryPath,
-                ec
-            );
+        const auto current = std::filesystem::last_write_time(
+            m_libraryPath,
+            ec
+        );
 
-        if (ec)
-        {
-            // Library is currently being rebuilt.
-            return false;
-        }
-
-        return current != m_lastWriteTime;
+        return !ec && current != m_lastWriteTime;
     }
 
     void run()
     {
         while (true)
         {
-            const auto frameStart =
-                std::chrono::steady_clock::now();
+            const auto frameStart = std::chrono::steady_clock::now();
 
             if (step())
                 break;
@@ -235,30 +214,33 @@ public:
         if (changed())
         {
             std::cerr << "[LAVAC] Changes detected.\n";
-            if (!waitForStableFile(m_libraryPath))   // let any remaining build steps finish
+
+            if (waitForStableFile(m_libraryPath))
             {
-                return 0;
+                try
+                {
+                    reload();
+                }
+                catch (const std::exception& e)
+                {
+                    std::cerr << "[LAVAC] Reload failed: "
+                              << e.what() << '\n';
+                }
             }
-            try { reload(); }
-            catch (const std::exception& e) { std::cerr << "[LAVAC] Reload failed: " << e.what() << '\n'; }
         }
+
         return m_engine.step();
     }
 
     void unload()
     {
-        if (!m_library)
-            return;
-
-        if (m_beforeReload)
+        if (m_library && m_beforeReload)
             m_beforeReload();
 
-        m_engine.unloadGame();
+        if (m_library)
+            m_engine.unloadGame();
 
-        dlclose(m_library);
-
-        m_library = nullptr;
-        m_main = nullptr;
+        closeLibrary();
     }
 
     [[nodiscard]] LavaEngine::Application& application()
@@ -267,19 +249,49 @@ public:
     }
 
 private:
+    void closeLibrary()
+    {
+        if (m_library)
+        {
+            dlclose(m_library);
+            m_library = nullptr;
+        }
+
+        m_main = nullptr;
+        removeRuntimeLibrary();
+    }
+
+    void removeRuntimeLibrary()
+    {
+        if (m_runtimePath.empty())
+            return;
+
+        std::error_code ec;
+        std::filesystem::remove(m_runtimePath, ec);
+
+        if (ec)
+        {
+            std::cerr << "[LAVAC] Failed to remove runtime library: "
+                      << m_runtimePath << ": " << ec.message() << '\n';
+        }
+
+        m_runtimePath.clear();
+    }
+
     LavaEngine::Application m_engine;
 
     std::function<void()> m_beforeReload;
     std::function<void()> m_afterReload;
 
     void* m_library = nullptr;
-
     EngineFunction m_main = nullptr;
 
     std::filesystem::path m_libraryPath;
     std::filesystem::path m_runtimePath;
+    std::filesystem::path m_buildPath;
+    std::filesystem::path m_entryPoint;
 
-    std::filesystem::file_time_type m_lastWriteTime;
+    std::filesystem::file_time_type m_lastWriteTime{};
 
     uint64_t m_generation = 0;
 };

@@ -1,4 +1,4 @@
-#include "MeshLoader.h"
+#include "LavaEngine/built-ins/modules/MeshLoader/MeshLoader.h"
 
 #include <cmath>
 #include <cstdint>

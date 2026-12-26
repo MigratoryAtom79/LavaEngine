@@ -5,8 +5,8 @@
 #include <utility>
 #include <vector>
 
-#include "../include/LavaEngine/Module.hpp"
-#include "../include/LavaEngine/Container.hpp"
+#include "LavaEngine/Module.hpp"
+#include "LavaEngine/Container.hpp"
 
 namespace LavaEngine
 {

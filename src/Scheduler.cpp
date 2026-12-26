@@ -1,4 +1,4 @@
-#include "../include/LavaEngine/Scheduler.hpp"
+#include "LavaEngine/Scheduler.hpp"
 
 #include <algorithm>
 #include <stdexcept>

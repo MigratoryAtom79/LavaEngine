@@ -4,10 +4,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "../../external/glfw-3.5.1//include/GLFW/glfw3.h"
+#include <GLFW/glfw3.h>
 
 #include "Framework.hpp"
-#include "../../LavaVK/include/LavaVK/LavaVK.hpp"
+#include <LavaVK/LavaVK.hpp>
 #include "Window.hpp"
 
 namespace LavaEngine

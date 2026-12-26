@@ -1,9 +1,17 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(LavaEngine
-        VERSION 0.13.0
+        VERSION 0.14.0
         LANGUAGES CXX
 )
+
+option(
+        LAVAENGINE_INSTALL
+        "Generate install and packaging rules for the LavaEngine SDK"
+        ${PROJECT_IS_TOP_LEVEL}
+)
+
+include(GNUInstallDirs)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -20,49 +28,47 @@ option(
         ON
 )
 
+option(
+        LAVAENGINE_BUILD_LAVAC
+        "Build the lavac inspector tool"
+        ON
+)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Vulkan REQUIRED)
+find_program(GLSLC_EXECUTABLE glslc REQUIRED)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
+# Dependencies
+
+if(LAVAENGINE_INSTALL)
+    set(GLFW_INSTALL ON CACHE BOOL "" FORCE)
+else()
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+endif()
+
 set(GLFW_LIBRARY_TYPE SHARED CACHE STRING "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/glfw-3.5.1)
+
+set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
+set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLM_BUILD_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(external/glm)
+
 set(IMGUI_DIR
         ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui
 )
 
 # LavaVK
 
-add_library(LavaVK SHARED
-        LavaVK/src/Instance.cpp
-        LavaVK/src/Device.cpp
-        LavaVK/src/Queue.cpp
-        LavaVK/src/Sync.cpp
-        LavaVK/src/Pipeline.cpp
-        LavaVK/src/SwapChain.cpp
-        LavaVK/src/Buffer.cpp
-        LavaVK/src/Command.cpp
-        LavaVK/src/Shader.cpp
-        LavaVK/src/Descriptor.cpp
-        LavaVK/src/Texture.cpp
-)
-
-target_include_directories(LavaVK
-        PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/LavaVK/include
-
-        PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/LavaVK/external
-)
-
-target_link_libraries(LavaVK
-        PUBLIC
-        Vulkan::Vulkan
-        glfw
-)
+add_subdirectory(LavaVK)
 
 # LavaEngine
 
@@ -107,20 +113,20 @@ add_library(LavaEngine SHARED
 
         include/LavaEngine/Interface.hpp
 
-        include/LavaEngine/built-ins/modules/GraphicalInterface/GraphicalInterface.cpp
         include/LavaEngine/built-ins/modules/GraphicalInterface/GraphicalInterface.h
+        src/built-ins/modules/GraphicalInterface/GraphicalInterface.cpp
 
-        include/LavaEngine/built-ins/modules/MeshLoader/MeshLoader.cpp
         include/LavaEngine/built-ins/modules/MeshLoader/MeshLoader.h
+        src/built-ins/modules/MeshLoader/MeshLoader.cpp
 
-        include/LavaEngine/built-ins/containers/MeshManager/MeshManager.cpp
         include/LavaEngine/built-ins/containers/MeshManager/MeshManager.h
+        src/built-ins/containers/MeshManager/MeshManager.cpp
 
         external/tinyobjloader/tiny_obj_loader.cpp
         external/tinyobjloader/tiny_obj_loader.h
 
-        include/LavaEngine/built-ins/resource/Mesh/Mesh.cpp
         include/LavaEngine/built-ins/resource/Mesh/Mesh.h
+        src/built-ins/resource/Mesh/Mesh.cpp
 
         include/LavaEngine/built-ins/containers/Camera/Camera.h
 
@@ -137,8 +143,10 @@ add_library(LavaEngine SHARED
 
 target_include_directories(LavaEngine
         PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${IMGUI_DIR}
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/external/glm>
+        $<BUILD_INTERFACE:${IMGUI_DIR}>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 
         PRIVATE
         ${IMGUI_DIR}/backends
@@ -148,6 +156,7 @@ target_include_directories(LavaEngine
 target_link_libraries(LavaEngine
         PUBLIC
         LavaVK
+        glfw
         Threads::Threads
 )
 
@@ -171,9 +180,85 @@ if(LAVAENGINE_ENABLE_LTO)
     endif()
 endif()
 
+# Install and package
+
+if(LAVAENGINE_INSTALL)
+    include(CMakePackageConfigHelpers)
+
+    set_target_properties(LavaEngine PROPERTIES
+            INSTALL_RPATH "$ORIGIN"
+    )
+
+    install(
+            TARGETS LavaEngine
+            EXPORT LavaEngineTargets
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+
+    install(
+            DIRECTORY include/
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+
+    install(
+            DIRECTORY external/glm/glm/
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/glm
+            PATTERN "CMakeLists.txt" EXCLUDE
+    )
+
+    install(
+            EXPORT LavaEngineTargets
+            FILE LavaEngineTargets.cmake
+            NAMESPACE LavaEngine::
+            DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/LavaEngine
+    )
+
+    configure_package_config_file(
+            cmake/LavaEngineConfig.cmake.in
+            ${CMAKE_CURRENT_BINARY_DIR}/LavaEngineConfig.cmake
+            INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/LavaEngine
+    )
+
+    write_basic_package_version_file(
+            ${CMAKE_CURRENT_BINARY_DIR}/LavaEngineConfigVersion.cmake
+            VERSION ${PROJECT_VERSION}
+            COMPATIBILITY SameMajorVersion
+    )
+
+    install(
+            FILES
+            ${CMAKE_CURRENT_BINARY_DIR}/LavaEngineConfig.cmake
+            ${CMAKE_CURRENT_BINARY_DIR}/LavaEngineConfigVersion.cmake
+            DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/LavaEngine
+    )
+
+    install(
+            FILES README.md LICENSE ACKNLOWLEDGEMENTS.md
+            DESTINATION ${CMAKE_INSTALL_DOCDIR}
+    )
+
+    set(CPACK_PACKAGE_NAME "LavaEngine")
+    set(CPACK_PACKAGE_VENDOR "Ranveer")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "LavaEngine game framework SDK")
+    set(CPACK_PACKAGE_FILE_NAME
+            "LavaEngine-${PROJECT_VERSION}-Linux-${CMAKE_SYSTEM_PROCESSOR}"
+    )
+    set(CPACK_GENERATOR "TGZ")
+    set(CPACK_RESOURCE_FILE_LICENSE
+            "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+    )
+
+    include(CPack)
+endif()
+
 # lavac
 
-add_subdirectory(lavac)
+if(LAVAENGINE_BUILD_LAVAC)
+    add_subdirectory(lavac)
+endif()
 
 # Tests
 
@@ -181,7 +266,3 @@ include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
-
-# Shader compiler
-
-find_program(GLSLC_EXECUTABLE glslc REQUIRED)

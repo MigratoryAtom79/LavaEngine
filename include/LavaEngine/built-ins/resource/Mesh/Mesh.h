@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "LavaEngine/Resource.hpp"
-#include "LavaVK/Buffer.hpp"
+#include <LavaVK/Buffer.hpp>
 
 namespace LavaEngine
 {

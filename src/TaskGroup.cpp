@@ -1,4 +1,4 @@
-#include "../include/LavaEngine/TaskGroup.hpp"
+#include "LavaEngine/TaskGroup.hpp"
 
 namespace LavaEngine
 {

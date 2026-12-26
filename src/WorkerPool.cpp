@@ -1,4 +1,4 @@
-#include "../include/LavaEngine/WorkerPool.hpp"
+#include "LavaEngine/WorkerPool.hpp"
 
 #include <cstdio>
 

@@ -2,10 +2,9 @@
 
 #include <array>
 
-#include "../../LavaVK/include/LavaVK/LavaVK.hpp"
-#include "../../external/glfw-3.5.1//include/GLFW/glfw3.h"
-
-#include "../../external/glm/glm/glm.hpp"
+#include <LavaVK/LavaVK.hpp>
+#include <GLFW/glfw3.h>
+#include <glm/glm.hpp>
 
 namespace LavaEngine
 {

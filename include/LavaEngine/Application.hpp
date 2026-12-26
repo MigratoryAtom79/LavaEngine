@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "../../LavaVK/include/LavaVK/LavaVK.hpp"
+#include <LavaVK/LavaVK.hpp>
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
-#include "../../external/glm/glm/glm.hpp"
+#include <glm/glm.hpp>
 
 #include "Window.hpp"
 #include "Container.hpp"

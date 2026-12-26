@@ -1,4 +1,4 @@
-#include "GraphicalInterface.h"
+#include "LavaEngine/built-ins/modules/GraphicalInterface/GraphicalInterface.h"
 
 #include "imgui.h"
 

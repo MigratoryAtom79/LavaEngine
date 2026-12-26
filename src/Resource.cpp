@@ -1,4 +1,4 @@
-#include "../include/LavaEngine/Resource.hpp"
+#include "LavaEngine/Resource.hpp"
 
 namespace LavaEngine
 {

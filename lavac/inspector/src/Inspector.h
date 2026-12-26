@@ -23,10 +23,10 @@
 
 #include <vulkan/vulkan.h>
 
-#include <../../external/imgui/imgui.h>
-#include <../../external/imgui/backends/imgui_impl_glfw.h>
-#include <../../external/imgui/backends/imgui_impl_vulkan.h>
-#include <../../external/imgui/misc/cpp/imgui_stdlib.h>
+#include <imgui.h>
+#include <imgui_impl_glfw.h>
+#include <imgui_impl_vulkan.h>
+#include <imgui_stdlib.h>
 
 #include "../../src/lavac.h"
 
@@ -369,9 +369,7 @@ namespace LavaEngine
             // Window Management, Tab Bars, and Multi-Viewports
             style.Colors[ImGuiCol_Tab] = ImVec4(0.20f, 0.06f, 0.08f, 1.00f); // Dark background tabs
             style.Colors[ImGuiCol_TabHovered] = ImVec4(0.50f, 0.10f, 0.14f, 1.00f);
-            style.Colors[ImGuiCol_TabActive] = ImVec4(0.65f, 0.12f, 0.16f, 1.00f); // Focused/front tab
-            style.Colors[ImGuiCol_TabUnfocused] = ImVec4(0.12f, 0.04f, 0.05f, 1.00f);
-            style.Colors[ImGuiCol_TabUnfocusedActive] = ImVec4(0.30f, 0.06f, 0.08f, 1.00f);
+            style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.65f, 0.12f, 0.16f, 1.00f); // Focused/front tab
             style.Colors[ImGuiCol_ResizeGrip] = ImVec4(0.45f, 0.08f, 0.10f, 0.50f); // Lower-right window triangles
             style.Colors[ImGuiCol_ResizeGripHovered] = ImVec4(0.75f, 0.12f, 0.16f, 0.70f);
             style.Colors[ImGuiCol_ResizeGripActive] = ImVec4(0.95f, 0.16f, 0.22f, 0.90f);

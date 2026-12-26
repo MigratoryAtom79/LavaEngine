@@ -1,4 +1,4 @@
-#include "../include/LavaEngine/Logger.hpp"
+#include "LavaEngine/Logger.hpp"
 
 #include <iomanip>
 #include <iostream>

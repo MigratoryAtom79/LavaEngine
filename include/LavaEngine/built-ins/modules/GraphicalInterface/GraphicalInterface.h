@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../LavaVK/include/LavaVK/LavaVK.hpp"
+#include <LavaVK/LavaVK.hpp>
 #include "LavaEngine/Module.hpp"
 
 namespace LavaEngine
